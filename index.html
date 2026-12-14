@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>圖示格線系統 Icon Grid System</title>
+<style>
+:root{--bg:#0b1220;--panel:#111c30;--panel2:#16233c;--ink:#e8eef8;--mut:#93a5c0;--acc:#38bdf8;--acc2:#fbbf24;--bad:#f87171;--ok:#34d399;--line:#24365a}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Noto Sans TC","PingFang TC",sans-serif;background:radial-gradient(900px 500px at 80% -10%,#1d3a66,transparent),var(--bg);color:var(--ink)}
+header{padding:28px 18px 8px;max-width:1120px;margin:auto}
+h1{margin:0;font-size:clamp(26px,5vw,42px);letter-spacing:.02em}h1 span{color:var(--acc);font-size:.55em;display:block;letter-spacing:.18em;text-transform:uppercase;margin-top:4px}
+.sub{color:var(--mut);line-height:1.7;max-width:760px}
+main{max-width:1120px;margin:auto;padding:14px 18px 40px;display:grid;gap:16px}
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:16px;padding:18px}
+.card h2{margin:0 0 6px;font-size:19px}.card p{color:var(--mut);line-height:1.65;margin:6px 0}
+.controls{display:flex;flex-wrap:wrap;gap:14px;align-items:end}
+label{font-size:13px;color:var(--mut);display:grid;gap:6px}
+select,input[type=range]{accent-color:var(--acc)}select{background:#0b1220;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px}
+button{background:var(--acc);color:#06202f;border:0;border-radius:10px;padding:10px 16px;font-weight:700;cursor:pointer}
+button.ghost{background:transparent;color:var(--acc);border:1px solid var(--acc)}
+button.warn{background:var(--acc2);color:#3a2a00}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:12px;margin-top:14px}
+.iconbox{background:#0a1526;border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center;cursor:pointer}
+.iconbox.sel{outline:2px solid var(--acc)}
+.iconbox .nm{font-size:13px;margin-top:8px}.iconbox .meta{font-size:11px;color:var(--mut);margin-top:2px}
+.badge{display:inline-block;font-size:11px;padding:2px 8px;border-radius:99px;margin-top:6px}
+.badge.ok{background:#064e3b;color:#a7f3d0}.badge.bad{background:#5b1a1a;color:#fecaca}
+.sizes{display:flex;flex-wrap:wrap;gap:18px;align-items:end;margin-top:12px}
+.sizebox{text-align:center;color:var(--mut);font-size:12px}
+.sizebox .frame{background:#0a1526;border:1px dashed var(--line);border-radius:10px;display:grid;place-items:center;margin-bottom:6px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:8px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--mut)}
+.stat{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px}.stat div{background:#0a1526;border:1px solid var(--line);border-radius:12px;padding:10px 14px;min-width:120px}
+.stat b{font-size:20px;display:block}.stat span{font-size:12px;color:var(--mut)}
+.two{display:grid;gap:16px}@media(min-width:860px){.two{grid-template-columns:1.25fr .75fr}}
+code{background:#0a1526;padding:1px 6px;border-radius:6px;color:var(--acc)}
+footer{max-width:1120px;margin:auto;padding:0 18px 34px;color:var(--mut);font-size:13px;line-height:1.7}
+.val{color:var(--ink);font-weight:700}
+</style>
+</head>
+<body>
+<header>
+<h1>圖示格線系統<span>Icon Grid System</span></h1>
+<p class="sub">在 24×24 像素格線上設計一整組圖示：座標吸附（pixel-grid snapping）讓邊緣落在整數像素、筆畫粗細一致性檢查揪出離群的圖示、光學尺寸（optical size）校正則依顯示尺寸微調筆畫，讓小圖示不糊、大圖示不笨重。</p>
+</header>
+<main>
+<section class="card">
+<h2>🎛️ 格線與筆畫控制</h2>
+<div class="controls">
+<label>吸附格線（px）<select id="gridSel"><option value="0.5">0.5（半像素）</option><option value="1" selected>1（整數像素）</option><option value="2">2</option><option value="4">4（粗格線）</option></select></label>
+<label>全組目標筆畫 <span class="val" id="strokeVal">2.0</span><input type="range" id="strokeRange" min="1" max="3.5" step="0.25" value="2"></label>
+<label>容許誤差 ±<span class="val" id="tolVal">0.25</span><input type="range" id="tolRange" min="0" max="1" step="0.05" value="0.25"></label>
+<label><span>顯示格線覆蓋</span><input type="checkbox" id="gridToggle" checked></label>
+<label><span>啟用座標吸附</span><input type="checkbox" id="snapToggle" checked></label>
+<button id="snapBtn">🧲 全部吸附到格線</button>
+<button id="perturbBtn" class="warn">🎲 隨機擾動（製造離格）</button>
+<button id="resetBtn" class="ghost">↺ 重置圖示組</button>
+</div>
+<div class="stat" id="stats"></div>
+</section>
+
+<section class="card">
+<h2>🧩 圖示組（點選一個來編輯）</h2>
+<p>每個圖示由 24×24 座標系中的線段、矩形與圓形組成。徽章顯示該圖示是否通過筆畫一致性與格線檢查。</p>
+<div class="grid" id="iconGrid"></div>
+</section>
+
+<div class="two">
+<section class="card">
+<h2>🔍 選取圖示：<span id="selName">—</span></h2>
+<div class="controls">
+<label>此圖示筆畫 <span class="val" id="selStrokeVal">2.0</span><input type="range" id="selStroke" min="0.75" max="4" step="0.25" value="2"></label>
+<button id="applyAllBtn" class="ghost">套用此筆畫到全組</button>
+</div>
+<p>同一圖示在不同顯示尺寸下的樣子（已套用光學尺寸校正的筆畫）：</p>
+<div class="sizes" id="sizePreview"></div>
+</section>
+
+<section class="card">
+<h2>📐 光學尺寸校正表</h2>
+<p>筆畫不應等比縮放：小尺寸需要相對較粗的筆畫才看得清，大尺寸則相對較細才不顯笨重。公式 <code>stroke = base × (size/24)<sup>0.6</sup></code>。</p>
+<table><thead><tr><th>顯示尺寸</th><th>建議筆畫</th><th>筆畫/尺寸</th><th>等比縮放會是</th></tr></thead><tbody id="optTable"></tbody></table>
+</section>
+</div>
+
+<section class="card">
+<h2>✅ 一致性檢查報告</h2>
+<div id="report"></div>
+</section>
+</main>
+<footer>非營利教育用途，教學示意。本頁為圖示格線與光學尺寸的教學示範，數值為示意模型，不代表任何特定設計系統（如 Material / SF Symbols）的官方規格。</footer>
+
+<script>
+"use strict";
+/* ---------- core pure functions ---------- */
+function snapToGrid(value, grid){
+  grid = (grid==null?1:grid);
+  if(!grid || grid<=0) return value;
+  // round-half-up to nearest multiple; kill float dust
+  return Math.round(Math.round(value/grid)*grid*1e9)/1e9;
+}
+function isOnGrid(value, grid, eps){
+  grid=(grid==null?1:grid); eps=(eps==null?1e-9:eps);
+  if(!grid||grid<=0) return true;
+  var q=value/grid;
+  return Math.abs(q-Math.round(q))<=eps;
+}
+function snapPoint(p, grid){ return {x:snapToGrid(p.x,grid), y:snapToGrid(p.y,grid)}; }
+function snapIcon(icon, grid){
+  var copy=JSON.parse(JSON.stringify(icon));
+  copy.shapes.forEach(function(s){
+    if(s.type==="line"){ s.x1=snapToGrid(s.x1,grid); s.y1=snapToGrid(s.y1,grid); s.x2=snapToGrid(s.x2,grid); s.y2=snapToGrid(s.y2,grid); }
+    else if(s.type==="rect"){ s.x=snapToGrid(s.x,grid); s.y=snapToGrid(s.y,grid); s.w=snapToGrid(s.w,grid); s.h=snapToGrid(s.h,grid); }
+    else if(s.type==="circle"){ s.cx=snapToGrid(s.cx,grid); s.cy=snapToGrid(s.cy,grid); s.r=snapToGrid(s.r,grid); }
+    else if(s.type==="poly"){ s.points=s.points.map(function(p){return snapPoint(p,grid);}); }
+  });
+  return copy;
+}
+function offGridPoints(icon, grid){
+  var bad=[];
+  function chk(name,v){ if(!isOnGrid(v,grid)) bad.push({shape:name,value:v,snapped:snapToGrid(v,grid)}); }
+  icon.shapes.forEach(function(s,i){
+    var n=s.type+"#"+i;
+    if(s.type==="line"){chk(n+".x1",s.x1);chk(n+".y1",s.y1);chk(n+".x2",s.x2);chk(n+".y2",s.y2);}
+    else if(s.type==="rect"){chk(n+".x",s.x);chk(n+".y",s.y);chk(n+".w",s.w);chk(n+".h",s.h);}
+    else if(s.type==="circle"){chk(n+".cx",s.cx);chk(n+".cy",s.cy);chk(n+".r",s.r);}
+    else if(s.type==="poly"){s.points.forEach(function(p,j){chk(n+".p"+j+".x",p.x);chk(n+".p"+j+".y",p.y);});}
+  });
+  return bad;
+}
+function checkStrokeConsistency(icons, target, tolerance){
+  tolerance=(tolerance==null?0.25:tolerance);
+  var strokes=icons.map(function(i){return i.stroke;});
+  var mean=strokes.reduce(function(a,b){return a+b;},0)/Math.max(1,strokes.length);
+  var ref=(target==null?mean:target);
+  var variance=strokes.reduce(function(a,s){return a+(s-mean)*(s-mean);},0)/Math.max(1,strokes.length);
+  var flagged=[];
+  icons.forEach(function(icon){
+    var dev=icon.stroke-ref;
+    if(Math.abs(dev)>tolerance) flagged.push({name:icon.name,stroke:icon.stroke,deviation:Math.round(dev*1000)/1000});
+  });
+  return {consistent:flagged.length===0, flagged:flagged, mean:Math.round(mean*1000)/1000,
+    stdev:Math.round(Math.sqrt(variance)*1000)/1000, target:ref, tolerance:tolerance,
+    maxDeviation:strokes.length?Math.round(Math.max.apply(null,strokes.map(function(s){return Math.abs(s-ref);})) *1000)/1000:0};
+}
+function opticalStroke(size, baseStroke, baseSize){
+  baseStroke=(baseStroke==null?2:baseStroke); baseSize=(baseSize==null?24:baseSize);
+  if(size<=0) return baseStroke;
+  return Math.round(baseStroke*Math.pow(size/baseSize,0.6)*1000)/1000;
+}
+function opticalAdjust(icon, size, baseSize){
+  var copy=JSON.parse(JSON.stringify(icon));
+  copy.stroke=opticalStroke(size, icon.stroke, baseSize||24);
+  copy.renderSize=size;
+  return copy;
+}
+
+/* ---------- icon set (24x24 coordinate space) ---------- */
+function defaultIcons(){ return [
+ {name:"首頁 Home",stroke:2,shapes:[{type:"poly",points:[{x:4,y:11},{x:12,y:4},{x:20,y:11}]},{type:"poly",points:[{x:6,y:10},{x:6,y:20},{x:18,y:20},{x:18,y:10}]},{type:"rect",x:10,y:14,w:4,h:6}]},
+ {name:"搜尋 Search",stroke:2,shapes:[{type:"circle",cx:11,cy:11,r:6},{type:"line",x1:16,y1:16,x2:21,y2:21}]},
+ {name:"愛心 Heart",stroke:2,shapes:[{type:"poly",points:[{x:12,y:20},{x:5,y:13},{x:4,y:9},{x:7,y:5},{x:12,y:8},{x:17,y:5},{x:20,y:9},{x:19,y:13},{x:12,y:20}]}]},
+ {name:"星星 Star",stroke:2,shapes:[{type:"poly",points:[{x:12,y:3},{x:15,y:9},{x:21,y:10},{x:16,y:14},{x:18,y:20},{x:12,y:17},{x:6,y:20},{x:8,y:14},{x:3,y:10},{x:9,y:9},{x:12,y:3}]}]},
+ {name:"信封 Mail",stroke:2,shapes:[{type:"rect",x:3,y:6,w:18,h:12},{type:"poly",points:[{x:3,y:7},{x:12,y:13},{x:21,y:7}]}]},
+ {name:"相機 Camera",stroke:2,shapes:[{type:"rect",x:3,y:7,w:18,h:13},{type:"circle",cx:12,cy:13,r:4},{type:"poly",points:[{x:8,y:7},{x:10,y:4},{x:14,y:4},{x:16,y:7}]}]},
+ {name:"鈴鐺 Bell",stroke:2,shapes:[{type:"poly",points:[{x:6,y:16},{x:6,y:11},{x:9,y:5},{x:15,y:5},{x:18,y:11},{x:18,y:16},{x:20,y:19},{x:4,y:19},{x:6,y:16}]},{type:"line",x1:10,y1:21,x2:14,y2:21}]},
+ {name:"齒輪 Gear",stroke:2,shapes:[{type:"circle",cx:12,cy:12,r:4},{type:"line",x1:12,y1:3,x2:12,y2:6},{type:"line",x1:12,y1:18,x2:12,y2:21},{type:"line",x1:3,y1:12,x2:6,y2:12},{type:"line",x1:18,y1:12,x2:21,y2:12},{type:"line",x1:6,y1:6,x2:8,y2:8},{type:"line",x1:16,y1:16,x2:18,y2:18},{type:"line",x1:18,y1:6,x2:16,y2:8},{type:"line",x1:8,y1:16,x2:6,y2:18}]},
+ {name:"使用者 User",stroke:2,shapes:[{type:"circle",cx:12,cy:8,r:4},{type:"poly",points:[{x:4,y:21},{x:6,y:16},{x:18,y:16},{x:20,y:21}]}]},
+ {name:"日曆 Calendar",stroke:2,shapes:[{type:"rect",x:4,y:5,w:16,h:16},{type:"line",x1:4,y1:10,x2:20,y2:10},{type:"line",x1:8,y1:3,x2:8,y2:7},{type:"line",x1:16,y1:3,x2:16,y2:7}]}
+];}
+
+var state={icons:defaultIcons(),grid:1,targetStroke:2,tolerance:0.25,showGrid:true,snap:true,selected:0};
+var SIZES=[16,24,32,48,64];
+
+/* ---------- rendering (SVG, jsdom-safe) ---------- */
+function svgFor(icon,px,showGrid,strokeOverride){
+  var sw=(strokeOverride==null?icon.stroke:strokeOverride);
+  var parts=['<svg width="'+px+'" height="'+px+'" viewBox="0 0 24 24" role="img" aria-label="'+icon.name+'">'];
+  if(showGrid){
+    for(var i=0;i<=24;i+=2) parts.push('<line x1="'+i+'" y1="0" x2="'+i+'" y2="24" stroke="#1e3a5f" stroke-width="0.12"/><line x1="0" y1="'+i+'" x2="24" y2="'+i+'" stroke="#1e3a5f" stroke-width="0.12"/>');
+    parts.push('<rect x="2" y="2" width="20" height="20" fill="none" stroke="#38bdf8" stroke-width="0.15" stroke-dasharray="1 1"/>');
+    parts.push('<circle cx="12" cy="12" r="10" fill="none" stroke="#fbbf24" stroke-width="0.12" stroke-dasharray="1 1"/>');
+  }
+  icon.shapes.forEach(function(s){
+    var a='fill="none" stroke="#e8eef8" stroke-width="'+sw+'" stroke-linecap="round" stroke-linejoin="round"';
+    if(s.type==="line") parts.push('<line x1="'+s.x1+'" y1="'+s.y1+'" x2="'+s.x2+'" y2="'+s.y2+'" '+a+'/>');
+    else if(s.type==="rect") parts.push('<rect x="'+s.x+'" y="'+s.y+'" width="'+s.w+'" height="'+s.h+'" '+a+'/>');
+    else if(s.type==="circle") parts.push('<circle cx="'+s.cx+'" cy="'+s.cy+'" r="'+s.r+'" '+a+'/>');
+    else if(s.type==="poly") parts.push('<polyline points="'+s.points.map(function(p){return p.x+","+p.y;}).join(" ")+'" '+a+'/>');
+  });
+  parts.push('</svg>');
+  return parts.join("");
+}
+function $(id){return document.getElementById(id);}
+function render(){
+  var check=checkStrokeConsistency(state.icons,state.targetStroke,state.tolerance);
+  var flaggedNames={}; check.flagged.forEach(function(f){flaggedNames[f.name]=f;});
+  var offTotal=0;
+  $("iconGrid").innerHTML=state.icons.map(function(icon,i){
+    var off=offGridPoints(icon,state.grid); offTotal+=off.length;
+    var bad=flaggedNames[icon.name]||off.length>0;
+    var badge=bad?'<span class="badge bad">'+(flaggedNames[icon.name]?"筆畫離群":"")+(flaggedNames[icon.name]&&off.length?" · ":"")+(off.length?off.length+" 點離格":"")+'</span>'
+                  :'<span class="badge ok">✓ 通過</span>';
+    return '<div class="iconbox'+(i===state.selected?" sel":"")+'" data-i="'+i+'">'+svgFor(icon,72,state.showGrid)
+      +'<div class="nm">'+icon.name+'</div><div class="meta">筆畫 '+icon.stroke.toFixed(2)+'</div>'+badge+'</div>';
+  }).join("");
+  Array.prototype.forEach.call(document.querySelectorAll(".iconbox"),function(el){
+    el.addEventListener("click",function(){ state.selected=+el.getAttribute("data-i"); render(); });
+  });
+  var sel=state.icons[state.selected];
+  $("selName").textContent=sel.name;
+  $("selStroke").value=sel.stroke; $("selStrokeVal").textContent=(+sel.stroke).toFixed(2);
+  $("sizePreview").innerHTML=SIZES.map(function(sz){
+    var adj=opticalAdjust(sel,sz,24);
+    // stroke in 24-space so that at render size it equals optical px
+    var sw24=adj.stroke*24/sz;
+    return '<div class="sizebox"><div class="frame" style="width:'+(sz+16)+'px;height:'+(sz+16)+'px">'+svgFor(sel,sz,false,Math.round(sw24*1000)/1000)+'</div>'+sz+'px<br>筆畫 '+adj.stroke.toFixed(2)+'px</div>';
+  }).join("");
+  $("optTable").innerHTML=SIZES.concat([96]).map(function(sz){
+    var o=opticalStroke(sz,state.targetStroke,24), lin=state.targetStroke*sz/24;
+    return '<tr><td>'+sz+' px</td><td><b>'+o.toFixed(2)+' px</b></td><td>'+(o/sz*100).toFixed(1)+'%</td><td>'+lin.toFixed(2)+' px</td></tr>';
+  }).join("");
+  $("stats").innerHTML=
+    '<div><b>'+state.icons.length+'</b><span>圖示數量</span></div>'
+    +'<div><b>'+check.mean.toFixed(2)+'</b><span>平均筆畫</span></div>'
+    +'<div><b>'+check.stdev.toFixed(3)+'</b><span>筆畫標準差</span></div>'
+    +'<div><b style="color:'+(check.consistent?"var(--ok)":"var(--bad)")+'">'+check.flagged.length+'</b><span>筆畫離群圖示</span></div>'
+    +'<div><b style="color:'+(offTotal===0?"var(--ok)":"var(--bad)")+'">'+offTotal+'</b><span>離格座標點（格線 '+state.grid+'）</span></div>';
+  var rows=state.icons.map(function(icon){
+    var off=offGridPoints(icon,state.grid), f=flaggedNames[icon.name];
+    return '<tr><td>'+icon.name+'</td><td>'+icon.stroke.toFixed(2)+'</td><td>'+(icon.stroke-state.targetStroke>=0?"+":"")+(icon.stroke-state.targetStroke).toFixed(2)+'</td>'
+      +'<td>'+(f?'<span class="badge bad">離群</span>':'<span class="badge ok">一致</span>')+'</td>'
+      +'<td>'+(off.length?off.length+' 點離格（例 '+off[0].shape+'='+off[0].value+' → '+off[0].snapped+'）':'全部在格線上')+'</td></tr>';
+  }).join("");
+  $("report").innerHTML='<p>'+(check.consistent&&offTotal===0?'🎉 全組通過：筆畫一致且座標全在格線上。':'⚠️ 尚有問題，見下表；可用「全部吸附到格線」修正座標，筆畫則逐一或整組調整。')
+    +'</p><table><thead><tr><th>圖示</th><th>筆畫</th><th>與目標差</th><th>筆畫檢查</th><th>格線檢查</th></tr></thead><tbody>'+rows+'</tbody></table>';
+}
+
+/* ---------- controls ---------- */
+function bind(){
+  $("gridSel").addEventListener("change",function(e){state.grid=+e.target.value;render();});
+  $("strokeRange").addEventListener("input",function(e){state.targetStroke=+e.target.value;$("strokeVal").textContent=state.targetStroke.toFixed(2);render();});
+  $("tolRange").addEventListener("input",function(e){state.tolerance=+e.target.value;$("tolVal").textContent=state.tolerance.toFixed(2);render();});
+  $("gridToggle").addEventListener("change",function(e){state.showGrid=e.target.checked;render();});
+  $("snapToggle").addEventListener("change",function(e){state.snap=e.target.checked;});
+  $("selStroke").addEventListener("input",function(e){state.icons[state.selected].stroke=+e.target.value;render();});
+  $("applyAllBtn").addEventListener("click",function(){var s=state.icons[state.selected].stroke;state.icons.forEach(function(i){i.stroke=s;});state.targetStroke=s;$("strokeRange").value=s;$("strokeVal").textContent=s.toFixed(2);render();});
+  $("snapBtn").addEventListener("click",function(){ if(state.snap) state.icons=state.icons.map(function(i){return snapIcon(i,state.grid);}); render(); });
+  $("perturbBtn").addEventListener("click",function(){
+    state.icons.forEach(function(icon){
+      if(Math.random()<0.6) icon.stroke=Math.round((icon.stroke+(Math.random()*1.6-0.8))*4)/4;
+      icon.shapes.forEach(function(s){
+        if(Math.random()<0.4){
+          var d=Math.round((Math.random()*0.9-0.45)*100)/100;
+          if(s.type==="circle")s.cx=Math.round((s.cx+d)*100)/100;
+          else if(s.type==="rect")s.x=Math.round((s.x+d)*100)/100;
+          else if(s.type==="line")s.x1=Math.round((s.x1+d)*100)/100;
+          else if(s.type==="poly"&&s.points[0])s.points[0].x=Math.round((s.points[0].x+d)*100)/100;
+        }
+      });
+    }); render();
+  });
+  $("resetBtn").addEventListener("click",function(){state.icons=defaultIcons();state.selected=0;render();});
+}
+bind(); render();
+
+window.__app={snapToGrid:snapToGrid,isOnGrid:isOnGrid,snapPoint:snapPoint,snapIcon:snapIcon,
+  offGridPoints:offGridPoints,checkStrokeConsistency:checkStrokeConsistency,
+  opticalStroke:opticalStroke,opticalAdjust:opticalAdjust,defaultIcons:defaultIcons,state:state,SIZES:SIZES};
+</script>
+</body>
+</html>
